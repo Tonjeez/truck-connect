@@ -9,8 +9,23 @@ Built as a Kabarak University BCS project using the **MERN stack** (MongoDB, Exp
 - **User Registration & Authentication** — JWT-secured login with driver/client roles
 - **Profile Management** — Vehicle details for drivers, company info for cargo owners
 - **Job Posting & Bidding** — Clients post cargo; drivers browse and bid in real time
+- **Dashboard Analytics** — Role-based statistics for drivers and cargo owners
 - **Notifications** — Alerts for new jobs, bids, acceptances, and completions
 - **Ratings & Feedback** — Post-job reviews to build trust on the platform
+
+## Screenshots
+
+### Login
+
+![Login page](screenshots/login.png)
+
+### Driver Dashboard
+
+![Driver dashboard](screenshots/driver-dashboard.png)
+
+### Cargo Owner Dashboard
+
+![Cargo owner dashboard](screenshots/owner-dashboard.png)
 
 ## Project Structure
 
@@ -18,6 +33,7 @@ Built as a Kabarak University BCS project using the **MERN stack** (MongoDB, Exp
 truck-connect/
 ├── backend/          # Express API + MongoDB
 ├── frontend/         # React (Vite) SPA
+├── screenshots/      # App screenshots
 └── documentation.docx
 ```
 
@@ -51,20 +67,21 @@ The app runs at `http://localhost:5173` and proxies API requests to the backend.
 
 ## API Endpoints
 
-| Method | Route | Description |
-|--------|-------|-------------|
-| POST | `/api/auth/register` | Register (driver or client) |
-| POST | `/api/auth/login` | Login |
-| GET | `/api/auth/me` | Current user |
-| PUT | `/api/users/profile` | Update profile |
-| POST | `/api/jobs` | Post a job (client) |
-| GET | `/api/jobs` | List jobs |
-| GET | `/api/jobs/:id` | Job detail + bids |
-| POST | `/api/jobs/:id/bids` | Submit bid (driver) |
-| PUT | `/api/jobs/:id/bids/:bidId/accept` | Accept bid (client) |
-| PUT | `/api/jobs/:id/complete` | Mark job complete |
-| GET | `/api/notifications` | User notifications |
-| POST | `/api/reviews` | Submit review |
+| Method | Route                              | Description                 |
+| ------ | ---------------------------------- | --------------------------- |
+| POST   | `/api/auth/register`               | Register (driver or client) |
+| POST   | `/api/auth/login`                  | Login                       |
+| GET    | `/api/auth/me`                     | Current user                |
+| PUT    | `/api/users/profile`               | Update profile              |
+| POST   | `/api/jobs`                        | Post a job (client)         |
+| GET    | `/api/jobs`                        | List jobs                   |
+| GET    | `/api/jobs/:id`                    | Job detail + bids           |
+| POST   | `/api/jobs/:id/bids`               | Submit bid (driver)         |
+| PUT    | `/api/jobs/:id/bids/:bidId/accept` | Accept bid (client)         |
+| PUT    | `/api/jobs/:id/complete`           | Mark job complete           |
+| GET    | `/api/notifications`               | User notifications          |
+| GET    | `/api/stats`                       | Dashboard statistics        |
+| POST   | `/api/reviews`                     | Submit review               |
 
 ## Tech Stack
 
