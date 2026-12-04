@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -21,8 +21,9 @@ export default function JobDetail() {
   const [bidForm, setBidForm] = useState({ amount: '', message: '' });
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [actionLoading, setActionLoading] = useState(false);
+  const [hasReviewed, setHasReviewed] = useState(false);
 
-  const fetchJob = () => {
+  const fetchJob = useCallback(() => {
     api
       .get(`/jobs/${id}`)
       .then(({ data }) => {
@@ -31,11 +32,26 @@ export default function JobDetail() {
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchJob();
-  }, [id]);
+  }, [fetchJob]);
+
+  // Check if user already reviewed this job
+  useEffect(() => {
+    if (!job || job.status !== 'completed' || !user) return;
+
+    api
+      .get(`/reviews/user/${user._id}`)
+      .then(({ data }) => {
+        const alreadyReviewed = data.some(
+          (review) => (review.job?._id || review.job) === id
+        );
+        setHasReviewed(alreadyReviewed);
+      })
+      .catch(() => {});
+  }, [job, user, id]);
 
   const isOwner = job?.client?._id === user?._id;
   const isAssignedDriver = job?.assignedDriver?._id === user?._id;
@@ -116,6 +132,7 @@ export default function JobDetail() {
       });
       setSuccess('Review submitted. Thank you!');
       setReviewForm({ rating: 5, comment: '' });
+      setHasReviewed(true);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -290,7 +307,7 @@ export default function JobDetail() {
           </div>
         )}
 
-        {job.status === 'completed' && (isOwner || isAssignedDriver) && (
+        {job.status === 'completed' && (isOwner || isAssignedDriver) && !hasReviewed && (
           <div className="card">
             <h2>Leave a Review</h2>
             <form onSubmit={handleReview} className="form">
@@ -322,6 +339,10 @@ export default function JobDetail() {
               </button>
             </form>
           </div>
+        )}
+
+        {job.status === 'completed' && (isOwner || isAssignedDriver) && hasReviewed && (
+          <div className="alert alert-success">✅ You have already reviewed this job.</div>
         )}
       </div>
     </div>

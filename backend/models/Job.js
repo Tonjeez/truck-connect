@@ -19,4 +19,7 @@ const jobSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+jobSchema.index({ status: 1 });
+jobSchema.index({ client: 1 });
+
 module.exports = mongoose.model('Job', jobSchema);

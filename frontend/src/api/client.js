@@ -16,7 +16,22 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const status = error.response?.status;
     const message = error.response?.data?.message || 'Something went wrong';
+
+    // Auto-logout on 401 (expired/invalid JWT)
+    if (status === 401) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      // Only redirect if not already on auth pages
+      if (
+        !window.location.pathname.startsWith('/login') &&
+        !window.location.pathname.startsWith('/register')
+      ) {
+        window.location.href = '/login';
+      }
+    }
+
     return Promise.reject(new Error(message));
   }
 );

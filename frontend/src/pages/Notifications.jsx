@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useSocket } from '../context/SocketContext';
 import api from '../api/client';
 
 export default function Notifications() {
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const socket = useSocket();
 
   const fetchNotifications = () => {
     api
@@ -19,16 +21,48 @@ export default function Notifications() {
     fetchNotifications();
   }, []);
 
+  // Listen for real-time notifications via Socket.IO
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewNotification = (notif) => {
+      setNotifications((prev) => [notif, ...prev]);
+    };
+
+    socket.on('notification', handleNewNotification);
+
+    return () => {
+      socket.off('notification', handleNewNotification);
+    };
+  }, [socket]);
+
   const markRead = async (id) => {
-    await api.put(`/notifications/${id}/read`);
+    // Optimistic update
     setNotifications((prev) =>
       prev.map((n) => (n._id === id ? { ...n, read: true } : n))
     );
+    try {
+      await api.put(`/notifications/${id}/read`);
+    } catch (err) {
+      // Revert on failure
+      setNotifications((prev) =>
+        prev.map((n) => (n._id === id ? { ...n, read: false } : n))
+      );
+      setError(err.message);
+    }
   };
 
   const markAllRead = async () => {
-    await api.put('/notifications/read-all');
+    const prevNotifications = notifications;
+    // Optimistic update
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    try {
+      await api.put('/notifications/read-all');
+    } catch (err) {
+      // Revert on failure
+      setNotifications(prevNotifications);
+      setError(err.message);
+    }
   };
 
   if (loading) {
@@ -76,7 +110,7 @@ export default function Notifications() {
                 </div>
                 {notif.relatedJob && (
                   <Link
-                    to={`/jobs/${notif.relatedJob._id}`}
+                    to={`/jobs/${notif.relatedJob._id || notif.relatedJob}`}
                     className="btn btn-sm btn-outline"
                     onClick={(e) => e.stopPropagation()}
                   >

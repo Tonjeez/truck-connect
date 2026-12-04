@@ -1,13 +1,16 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 import api from '../api/client';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const socket = useSocket();
   const [unreadCount, setUnreadCount] = useState(0);
 
+  // Fetch initial unread count
   useEffect(() => {
     if (!user) return;
 
@@ -15,16 +18,22 @@ export default function Navbar() {
       .get('/notifications/unread-count')
       .then(({ data }) => setUnreadCount(data.count))
       .catch(() => {});
-
-    const interval = setInterval(() => {
-      api
-        .get('/notifications/unread-count')
-        .then(({ data }) => setUnreadCount(data.count))
-        .catch(() => {});
-    }, 30000);
-
-    return () => clearInterval(interval);
   }, [user]);
+
+  // Listen for real-time unread count updates via Socket.IO
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleUnreadCount = (data) => {
+      setUnreadCount(data.count);
+    };
+
+    socket.on('unread-count', handleUnreadCount);
+
+    return () => {
+      socket.off('unread-count', handleUnreadCount);
+    };
+  }, [socket]);
 
   const handleLogout = () => {
     logout();

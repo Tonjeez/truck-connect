@@ -1,8 +1,127 @@
+import { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import api from '../api/client';
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function MiniBarChart({ data, label, color = '#ff6b00' }) {
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !data || data.length === 0) return;
+
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
+
+    const w = rect.width;
+    const h = rect.height;
+    const padding = { top: 20, right: 10, bottom: 36, left: 46 };
+    const chartW = w - padding.left - padding.right;
+    const chartH = h - padding.top - padding.bottom;
+
+    // Clear
+    ctx.clearRect(0, 0, w, h);
+
+    const values = data.map((d) => d.value);
+    const maxVal = Math.max(...values, 1);
+
+    const barCount = data.length;
+    const gap = 8;
+    const barW = Math.min((chartW - gap * (barCount - 1)) / barCount, 40);
+    const totalBarsW = barW * barCount + gap * (barCount - 1);
+    const offsetX = padding.left + (chartW - totalBarsW) / 2;
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    const gridLines = 4;
+    for (let i = 0; i <= gridLines; i++) {
+      const y = padding.top + (chartH / gridLines) * i;
+      ctx.beginPath();
+      ctx.moveTo(padding.left, y);
+      ctx.lineTo(w - padding.right, y);
+      ctx.stroke();
+
+      // Y-axis labels
+      const val = Math.round(maxVal - (maxVal / gridLines) * i);
+      ctx.fillStyle = 'rgba(136,136,160,0.7)';
+      ctx.font = '11px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(val.toLocaleString(), padding.left - 8, y + 4);
+    }
+
+    // Bars
+    data.forEach((d, i) => {
+      const x = offsetX + i * (barW + gap);
+      const barH = (d.value / maxVal) * chartH;
+      const y = padding.top + chartH - barH;
+
+      // Bar gradient
+      const grad = ctx.createLinearGradient(x, y, x, y + barH);
+      grad.addColorStop(0, color);
+      grad.addColorStop(1, color + '66');
+      ctx.fillStyle = grad;
+
+      // Rounded top corners
+      const r = Math.min(4, barW / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + barW - r, y);
+      ctx.quadraticCurveTo(x + barW, y, x + barW, y + r);
+      ctx.lineTo(x + barW, y + barH);
+      ctx.lineTo(x, y + barH);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.fill();
+
+      // X-axis label
+      ctx.fillStyle = 'rgba(136,136,160,0.7)';
+      ctx.font = '11px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(d.label, x + barW / 2, h - padding.bottom + 16);
+    });
+  }, [data, color]);
+
+  return (
+    <div className="chart-container">
+      <h3 className="chart-title">{label}</h3>
+      <canvas ref={canvasRef} style={{ width: '100%', height: '200px' }} />
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [stats, setStats] = useState(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+
+  useEffect(() => {
+    api
+      .get('/stats')
+      .then(({ data }) => setStats(data))
+      .catch(() => {})
+      .finally(() => setStatsLoading(false));
+  }, []);
+
+  // Format monthly data for chart
+  const chartData = stats
+    ? user.role === 'client'
+      ? (stats.monthlyJobs || []).map((m) => ({
+          label: MONTHS[m.month - 1] || m.month,
+          value: m.count,
+        }))
+      : (stats.monthlyEarnings || []).map((m) => ({
+          label: MONTHS[m.month - 1] || m.month,
+          value: m.amount,
+        }))
+    : [];
 
   return (
     <div className="page">
@@ -21,6 +140,89 @@ export default function Dashboard() {
           </span>
         </div>
 
+        {/* === Analytics Stats === */}
+        {statsLoading ? (
+          <div style={{ textAlign: 'center', padding: '2rem' }}>
+            <div className="spinner" />
+          </div>
+        ) : stats ? (
+          <>
+            <div className="stats-grid">
+              {user.role === 'client' ? (
+                <>
+                  <div className="stat-card">
+                    <span className="stat-icon">📋</span>
+                    <div className="stat-value">{stats.totalJobs ?? 0}</div>
+                    <div className="stat-label">Total Jobs</div>
+                  </div>
+                  <div className="stat-card">
+                    <span className="stat-icon">🟢</span>
+                    <div className="stat-value">{stats.openJobs ?? 0}</div>
+                    <div className="stat-label">Open</div>
+                  </div>
+                  <div className="stat-card">
+                    <span className="stat-icon">🚛</span>
+                    <div className="stat-value">{stats.assignedJobs ?? 0}</div>
+                    <div className="stat-label">In Transit</div>
+                  </div>
+                  <div className="stat-card">
+                    <span className="stat-icon">✅</span>
+                    <div className="stat-value">{stats.completedJobs ?? 0}</div>
+                    <div className="stat-label">Completed</div>
+                  </div>
+                  <div className="stat-card stat-card-accent">
+                    <span className="stat-icon">💰</span>
+                    <div className="stat-value">
+                      KES {(stats.totalSpent ?? 0).toLocaleString()}
+                    </div>
+                    <div className="stat-label">Total Spent</div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="stat-card">
+                    <span className="stat-icon">🎯</span>
+                    <div className="stat-value">{stats.totalBids ?? 0}</div>
+                    <div className="stat-label">Total Bids</div>
+                  </div>
+                  <div className="stat-card">
+                    <span className="stat-icon">📊</span>
+                    <div className="stat-value">{stats.acceptanceRate ?? 0}%</div>
+                    <div className="stat-label">Acceptance Rate</div>
+                  </div>
+                  <div className="stat-card">
+                    <span className="stat-icon">✅</span>
+                    <div className="stat-value">{stats.completedJobs ?? 0}</div>
+                    <div className="stat-label">Completed</div>
+                  </div>
+                  <div className="stat-card stat-card-accent">
+                    <span className="stat-icon">💰</span>
+                    <div className="stat-value">
+                      KES {(stats.totalEarnings ?? 0).toLocaleString()}
+                    </div>
+                    <div className="stat-label">Total Earnings</div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {chartData.length > 0 && (
+              <div className="card" style={{ marginTop: '1.5rem' }}>
+                <MiniBarChart
+                  data={chartData}
+                  label={
+                    user.role === 'client'
+                      ? 'Jobs Posted (Last 6 Months)'
+                      : 'Earnings (Last 6 Months)'
+                  }
+                />
+              </div>
+            )}
+          </>
+        ) : null}
+
+        {/* === Quick Actions === */}
+        <h2 style={{ margin: '2rem 0 1rem', fontSize: '1.2rem' }}>Quick Actions</h2>
         <div className="dashboard-grid">
           {user.role === 'driver' ? (
             <>
@@ -54,7 +256,6 @@ export default function Dashboard() {
             <h3>Notifications</h3>
             <p>View job alerts and bid updates</p>
           </Link>
-
         </div>
 
         {user.averageRating > 0 && (

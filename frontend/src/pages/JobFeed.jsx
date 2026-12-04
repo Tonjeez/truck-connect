@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useSocket } from '../context/SocketContext';
 import api from '../api/client';
 
 const statusLabels = {
@@ -14,6 +15,7 @@ export default function JobFeed() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all');
+  const socket = useSocket();
 
   useEffect(() => {
     api
@@ -22,6 +24,21 @@ export default function JobFeed() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  // Listen for real-time new job postings via Socket.IO
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleNewJob = (job) => {
+      setJobs((prev) => [job, ...prev]);
+    };
+
+    socket.on('job-posted', handleNewJob);
+
+    return () => {
+      socket.off('job-posted', handleNewJob);
+    };
+  }, [socket]);
 
   const filtered =
     filter === 'all' ? jobs : jobs.filter((job) => job.status === filter);
@@ -76,7 +93,7 @@ export default function JobFeed() {
                 </h3>
                 <p className="job-meta">
                   <span>⚖️ {job.cargoWeight}</span>
-                  <span>📦 {job.cargoDescription.slice(0, 60)}...</span>
+                  <span>📦 {(job.cargoDescription || '').slice(0, 60)}...</span>
                 </p>
                 <p className="job-client">
                   Posted by {job.client?.name}
@@ -84,7 +101,6 @@ export default function JobFeed() {
                     <span className="text-muted"> · Phone: {job.client.phone}</span>
                   ) : null}
                 </p>
-
               </Link>
             ))}
           </div>

@@ -12,5 +12,6 @@ const reviewSchema = new mongoose.Schema(
 );
 
 reviewSchema.index({ job: 1, reviewer: 1 }, { unique: true });
+reviewSchema.index({ reviewee: 1 });
 
 module.exports = mongoose.model('Review', reviewSchema);
